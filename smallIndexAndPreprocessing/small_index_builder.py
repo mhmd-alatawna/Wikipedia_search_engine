@@ -1,3 +1,4 @@
+import math
 import re
 import json
 import nltk
@@ -6,9 +7,19 @@ from nltk.corpus import stopwords
 
 from inverted_index_gcp import InvertedIndex
 
-
-
 nltk.download('stopwords')
+english_stopwords = frozenset(stopwords.words('english'))
+RE_WORD = re.compile(r"""[\#\@\w](['\-]?\w){2,24}""", re.UNICODE)
+
+
+def tokinize(text):
+    tokens = []
+    for token in RE_WORD.finditer(text.lower()):
+        token = token.group()
+        if token not in english_stopwords:
+            tokens.append(token)
+    return tokens
+
 
 def read_jsonl(path):
     tmp = []
@@ -25,25 +36,23 @@ def read_jsonl(path):
         data.append(tuple(to_append))
     return data
 
-class tokinizer :
+
+class small_index(InvertedIndex):
     def __init__(self):
-        pass
-
-    def tokinize(self , text):
-        pass
-
-    english_stopwords = frozenset(stopwords.words('english'))
-    corpus_stopwords = ["category", "references", "also", "external", "links",
-                        "may", "first", "see", "history", "people", "one", "two",
-                        "part", "thumb", "including", "second", "following",
-                        "many", "however", "would", "became"]
-
-    all_stopwords = english_stopwords.union(corpus_stopwords)
-    RE_WORD = re.compile(r"""[\#\@\w](['\-]?\w){2,24}""", re.UNICODE)
+        super().__init__()
+        self.documents_len = {}
+        self.N = 0
+        all_documents = read_jsonl("smallIndexAndPreprocessing\\subset_articles_dedup.jsonl")
+        tokinized_doc_bodies = [(id, tokinize(body)) for (id, title, body, anchor_text) in all_documents]
+        for doc in tokinized_doc_bodies:
+            self.add_doc(doc[0], doc[1])
+            self.documents_len[doc[0]] = len(doc[1])
+            self.N += 1
+    def get_posting_list(self,word):
+        return self._posting_list[word]
 
 
-class small_index:
-    def __init__(self):
-        self.index = InvertedIndex()
-        all_documents = read_jsonl("subset_articles_dedup.jsonl")
-        only_doc_body = [(id, body) for (id, title, body, anchor_text) in all_documents]
+def calc_tf_idf(f, df, doc_len, N):
+    TF = f / doc_len
+    IDF = math.log(N / (1 + df))
+    return TF * IDF

@@ -2,6 +2,9 @@ from flask import Flask, request, jsonify
 from collections import Counter, defaultdict
 import math
 
+from smallIndexAndPreprocessing.small_index_builder import *
+
+
 class MyFlaskApp(Flask):
     def run(self, host=None, port=None, debug=None, **options):
         super(MyFlaskApp, self).run(host=host, port=port, debug=debug, **options)
@@ -35,7 +38,20 @@ def search():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
-
+    index = small_index()
+    relevant_docs = {}
+    for word in tokinize(query.lower()):
+        if index.df.get(word, None) is None:
+            continue
+        posting_lst = index.get_posting_list(word)
+        df = index.df[word]
+        for doc_id, f in posting_lst:
+            if relevant_docs.get(doc_id) is None:
+                relevant_docs[doc_id] = 0
+            relevant_docs[doc_id] += calc_tf_idf(f, df, index.documents_len[doc_id], index.N)
+    relevant_docs = relevant_docs.items()
+    relevant_docs = sorted(relevant_docs, key=lambda x: x[1])
+    return relevant_docs[:100]
     # END SOLUTION
     return jsonify(res)
 
@@ -241,3 +257,4 @@ def run(**options):
 if __name__ == '__main__':
     # run the Flask RESTful API, make the server publicly available (host='0.0.0.0') on port 8080
     app.run(host='0.0.0.0', port=8080, debug=True)
+
