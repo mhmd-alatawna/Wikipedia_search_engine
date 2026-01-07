@@ -1,8 +1,31 @@
+import pickle
+import re
+from pathlib import Path
+
 from flask import Flask, request, jsonify
 from collections import Counter, defaultdict
 import math
 
-from smallIndexAndPreprocessing.small_index_builder import *
+from google.cloud import storage
+
+from inverted_index_gcp import InvertedIndex
+
+PROJECT_ID = 'ir-final-project-480201'
+def get_bucket(bucket_name):
+    return storage.Client(PROJECT_ID).bucket(bucket_name)
+
+def _open(path, mode, bucket=None):
+    if bucket is None:
+        return open(path, mode)
+    return bucket.blob(path).open(mode)
+
+def read_file(base_dir , name , bucket_name) :
+    path = f'{Path(base_dir)}/{name}.pkl'
+    bucket = None if bucket_name is None else get_bucket(bucket_name)
+    with _open(path, 'rb', bucket) as f:
+        return pickle.load(f)
+
+
 
 
 def load_stopwords(path: str):
@@ -13,7 +36,6 @@ def load_stopwords(path: str):
 english_stopwords = load_stopwords("stop_words.txt")
 RE_WORD = re.compile(r"""[\#\@\w](['\-]?\w){2,24}""", re.UNICODE)
 
-
 def tokenize(text):
     tokens = []
     for token in RE_WORD.finditer(text.lower()):
@@ -23,6 +45,11 @@ def tokenize(text):
     return tokens
 
 body_index = InvertedIndex.read_index("postings_gcp" , "index" , "mohammad_bucket1")
+body_index_path = "postings_gcp"
+doc_len = read_file("body_related_globals","doc_len_dict","mohammad_bucket1")
+doc_norm = {}
+id_title = read_file("body_related_globals","id_title_dict","mohammad_bucket1")
+BUCKET_NAME = "mohammad_bucket1"
 
 class MyFlaskApp(Flask):
     def run(self, host=None, port=None, debug=None, **options):
@@ -57,20 +84,22 @@ def search():
     if len(query) == 0:
         return jsonify(res)
     # BEGIN SOLUTION
-    index = small_index()
-    relevant_docs = {}
-    for word in tokinize(query.lower()):
-        if index.df.get(word, None) is None:
-            continue
-        posting_lst = index.get_posting_list(word)
-        df = index.df[word]
-        for doc_id, f in posting_lst:
-            if relevant_docs.get(doc_id) is None:
-                relevant_docs[doc_id] = 0
-            relevant_docs[doc_id] += calc_tf_idf(f, df, index.documents_len[doc_id], index.N)
-    relevant_docs = relevant_docs.items()
-    relevant_docs = sorted(relevant_docs, key=lambda x: x[1])
-    return relevant_docs[:100]
+
+    # index = small_index()
+    # relevant_docs = {}
+    # for word in tokinize(query.lower()):
+    #     if index.df.get(word, None) is None:
+    #         continue
+    #     posting_lst = index.get_posting_list(word)
+    #     df = index.df[word]
+    #     for doc_id, f in posting_lst:
+    #         if relevant_docs.get(doc_id) is None:
+    #             relevant_docs[doc_id] = 0
+    #         relevant_docs[doc_id] += calc_tf_idf(f, df, index.documents_len[doc_id], index.N)
+    # relevant_docs = relevant_docs.items()
+    # relevant_docs = sorted(relevant_docs, key=lambda x: x[1])
+    # return relevant_docs[:100]
+
     # END SOLUTION
     return jsonify(res)
 
@@ -100,7 +129,7 @@ def search_body():
     body_index = globals().get("body_index") or globals().get("BODY_INDEX")
     body_index_path = globals().get("body_index_path") or globals().get("BODY_INDEX_PATH")
     doc_len = globals().get("doc_len") or globals().get("DOC_LEN")
-    doc_norm = globals().get("doc_norm") or globals().get("DOC_NORM")
+    # doc_norm = globals().get("doc_norm") or globals().get("DOC_NORM")
     id_title = globals().get("id_title") or globals().get("ID_TITLE")
     bucket_name = globals().get("BODY_INDEX_BUCKET") or globals().get("BUCKET_NAME")
 
@@ -150,9 +179,10 @@ def search_body():
 
     scored = []
     for doc_id, score in scores.items():
-        denom = doc_norm.get(doc_id, 0.0) * query_norm
-        if denom > 0:
-            scored.append((doc_id, score / denom))
+        scored.append((doc_id, score))
+        # denom = doc_norm.get(doc_id, 0.0) * query_norm
+        # if denom > 0:
+        #     scored.append((doc_id, score / denom))
 
     scored.sort(key=lambda x: x[1], reverse=True)
     res = [(doc_id, id_title[doc_id]) for doc_id, _ in scored[:100] if doc_id in id_title]
