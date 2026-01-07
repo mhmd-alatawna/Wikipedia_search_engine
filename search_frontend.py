@@ -5,12 +5,33 @@ import math
 from smallIndexAndPreprocessing.small_index_builder import *
 
 
+def load_stopwords(path: str):
+    with open(path, "r", encoding="utf-8") as f:
+        return frozenset(line.strip() for line in f if line.strip())
+
+
+english_stopwords = load_stopwords("stop_words.txt")
+RE_WORD = re.compile(r"""[\#\@\w](['\-]?\w){2,24}""", re.UNICODE)
+
+
+def tokenize(text):
+    tokens = []
+    for token in RE_WORD.finditer(text.lower()):
+        token = token.group()
+        if token not in english_stopwords:
+            tokens.append(token)
+    return tokens
+
+body_index = InvertedIndex.read_index("postings_gcp" , "index" , "mohammad_bucket1")
+
 class MyFlaskApp(Flask):
     def run(self, host=None, port=None, debug=None, **options):
         super(MyFlaskApp, self).run(host=host, port=port, debug=debug, **options)
 
+
 app = MyFlaskApp(__name__)
 app.config['JSONIFY_PRETTYPRINT_REGULAR'] = False
+
 
 @app.route("/search")
 def search():
@@ -30,13 +51,11 @@ def search():
         list of up to 100 search results, ordered from best to worst where each 
         element is a tuple (wiki_id, title).
     '''
-    
-
 
     res = []
     query = request.args.get('query', '')
     if len(query) == 0:
-      return jsonify(res)
+        return jsonify(res)
     # BEGIN SOLUTION
     index = small_index()
     relevant_docs = {}
@@ -54,6 +73,7 @@ def search():
     return relevant_docs[:100]
     # END SOLUTION
     return jsonify(res)
+
 
 @app.route("/search_body")
 def search_body():
@@ -74,7 +94,7 @@ def search_body():
     res = []
     query = request.args.get('query', '')
     if len(query) == 0:
-      return jsonify(res)
+        return jsonify(res)
     # BEGIN SOLUTION
     tokenize_fn = globals().get("tokenize") or globals().get("TOKENIZE_FN")
     body_index = globals().get("body_index") or globals().get("BODY_INDEX")
@@ -95,11 +115,11 @@ def search_body():
         ] if value is None
     ]
     if missing:
-      raise RuntimeError(f"search_body missing setup: {', '.join(missing)}")
+        raise RuntimeError(f"search_body missing setup: {', '.join(missing)}")
 
     tokens = tokenize_fn(query)
     if not tokens:
-      return jsonify(res)
+        return jsonify(res)
 
     q_tf = Counter(tokens)
     scores = defaultdict(float)
@@ -107,37 +127,38 @@ def search_body():
     n_docs = len(doc_len)
 
     for term, tf_q in q_tf.items():
-      if term not in body_index.df:
-        continue
-      df = body_index.df[term]
-      if df == 0:
-        continue
-      idf = math.log10(n_docs / df)
-      w_q = tf_q * idf
-      query_norm_sq += w_q * w_q
+        if term not in body_index.df:
+            continue
+        df = body_index.df[term]
+        if df == 0:
+            continue
+        idf = math.log10(n_docs / df)
+        w_q = tf_q * idf
+        query_norm_sq += w_q * w_q
 
-      posting_list = body_index.read_a_posting_list(body_index_path, term, bucket_name)
-      for doc_id, tf in posting_list:
-        dl = doc_len.get(doc_id)
-        if not dl:
-          continue
-        w_d = (tf / dl) * idf
-        scores[doc_id] += w_q * w_d
+        posting_list = body_index.read_a_posting_list(body_index_path, term, bucket_name)
+        for doc_id, tf in posting_list:
+            dl = doc_len.get(doc_id)
+            if not dl:
+                continue
+            w_d = (tf / dl) * idf
+            scores[doc_id] += w_q * w_d
 
     if query_norm_sq == 0.0:
-      return jsonify(res)
+        return jsonify(res)
     query_norm = math.sqrt(query_norm_sq)
 
     scored = []
     for doc_id, score in scores.items():
-      denom = doc_norm.get(doc_id, 0.0) * query_norm
-      if denom > 0:
-        scored.append((doc_id, score / denom))
+        denom = doc_norm.get(doc_id, 0.0) * query_norm
+        if denom > 0:
+            scored.append((doc_id, score / denom))
 
     scored.sort(key=lambda x: x[1], reverse=True)
     res = [(doc_id, id_title[doc_id]) for doc_id, _ in scored[:100] if doc_id in id_title]
     # END SOLUTION
     return jsonify(res)
+
 
 @app.route("/search_title")
 def search_title():
@@ -163,11 +184,12 @@ def search_title():
     res = []
     query = request.args.get('query', '')
     if len(query) == 0:
-      return jsonify(res)
+        return jsonify(res)
     # BEGIN SOLUTION
 
     # END SOLUTION
     return jsonify(res)
+
 
 @app.route("/search_anchor")
 def search_anchor():
@@ -193,11 +215,12 @@ def search_anchor():
     res = []
     query = request.args.get('query', '')
     if len(query) == 0:
-      return jsonify(res)
+        return jsonify(res)
     # BEGIN SOLUTION
-    
+
     # END SOLUTION
     return jsonify(res)
+
 
 @app.route("/get_pagerank", methods=['POST'])
 def get_pagerank():
@@ -218,11 +241,12 @@ def get_pagerank():
     res = []
     wiki_ids = request.get_json()
     if len(wiki_ids) == 0:
-      return jsonify(res)
+        return jsonify(res)
     # BEGIN SOLUTION
 
     # END SOLUTION
     return jsonify(res)
+
 
 @app.route("/get_pageview", methods=['POST'])
 def get_pageview():
@@ -245,16 +269,17 @@ def get_pageview():
     res = []
     wiki_ids = request.get_json()
     if len(wiki_ids) == 0:
-      return jsonify(res)
+        return jsonify(res)
     # BEGIN SOLUTION
 
     # END SOLUTION
     return jsonify(res)
 
+
 def run(**options):
     app.run(**options)
+
 
 if __name__ == '__main__':
     # run the Flask RESTful API, make the server publicly available (host='0.0.0.0') on port 8080
     app.run(host='0.0.0.0', port=8080, debug=True)
-

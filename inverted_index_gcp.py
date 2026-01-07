@@ -13,7 +13,7 @@ from google.cloud import storage
 from collections import defaultdict
 from contextlib import closing
 
-PROJECT_ID = 'YOUR-PROJECT-ID-HERE'
+PROJECT_ID = 'ir-final-project-480201'
 def get_bucket(bucket_name):
     return storage.Client(PROJECT_ID).bucket(bucket_name)
 
@@ -196,7 +196,7 @@ class InvertedIndex:
 
     @staticmethod
     def read_index(base_dir, name, bucket_name=None):
-        path = str(Path(base_dir) / f'{name}.pkl')
+        path = f'{Path(base_dir)}/{name}.pkl'
         bucket = None if bucket_name is None else get_bucket(bucket_name)
         with _open(path, 'rb', bucket) as f:
             return pickle.load(f)
