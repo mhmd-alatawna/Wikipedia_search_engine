@@ -11,21 +11,23 @@ from google.cloud import storage
 from inverted_index_gcp import InvertedIndex
 
 PROJECT_ID = 'ir-final-project-480201'
+
+
 def get_bucket(bucket_name):
     return storage.Client(PROJECT_ID).bucket(bucket_name)
+
 
 def _open(path, mode, bucket=None):
     if bucket is None:
         return open(path, mode)
     return bucket.blob(path).open(mode)
 
-def read_file(base_dir , name , bucket_name) :
+
+def read_file(base_dir, name, bucket_name):
     path = f'{Path(base_dir)}/{name}.pkl'
     bucket = None if bucket_name is None else get_bucket(bucket_name)
     with _open(path, 'rb', bucket) as f:
         return pickle.load(f)
-
-
 
 
 def load_stopwords(path: str):
@@ -36,6 +38,7 @@ def load_stopwords(path: str):
 english_stopwords = load_stopwords("stop_words.txt")
 RE_WORD = re.compile(r"""[\#\@\w](['\-]?\w){2,24}""", re.UNICODE)
 
+
 def tokenize(text):
     tokens = []
     for token in RE_WORD.finditer(text.lower()):
@@ -44,12 +47,17 @@ def tokenize(text):
             tokens.append(token)
     return tokens
 
-body_index = InvertedIndex.read_index("postings_gcp" , "index" , "mohammad_bucket1")
+
+body_index = InvertedIndex.read_index("postings_gcp", "index", "mohammad_bucket1")
 body_index_path = "postings_gcp"
-doc_len = read_file("body_related_globals","doc_len_dict","mohammad_bucket1")
+doc_len = read_file("body_related_globals", "doc_len_dict", "mohammad_bucket1")
 doc_norm = {}
-id_title = read_file("body_related_globals","id_title_dict","mohammad_bucket1")
+id_title = read_file("body_related_globals", "id_title_dict", "mohammad_bucket1")
 BUCKET_NAME = "mohammad_bucket1"
+
+title_index = InvertedIndex.read_index("title_related_globals", "title_index", "mohammad_bucket1")
+title_postings_dir = "title_postings"
+
 
 class MyFlaskApp(Flask):
     def run(self, host=None, port=None, debug=None, **options):
@@ -139,7 +147,7 @@ def search_body():
             ("body_index", body_index),
             ("body_index_path", body_index_path),
             ("doc_len", doc_len),
-            ("doc_norm", doc_norm),
+            # ("doc_norm", doc_norm),
             ("id_title", id_title),
         ] if value is None
     ]
@@ -167,7 +175,7 @@ def search_body():
 
         posting_list = body_index.read_a_posting_list(body_index_path, term, bucket_name)
         for doc_id, tf in posting_list:
-            dl = doc_len.get(doc_id)
+            dl = doc_len.get(doc_id, 0)
             if not dl:
                 continue
             w_d = (tf / dl) * idf
@@ -185,7 +193,7 @@ def search_body():
         #     scored.append((doc_id, score / denom))
 
     scored.sort(key=lambda x: x[1], reverse=True)
-    res = [(doc_id, id_title[doc_id]) for doc_id, _ in scored[:100] if doc_id in id_title]
+    res = [(doc_id, id_title.get(doc_id, "")) for doc_id, _ in scored[:100] if doc_id in id_title]
     # END SOLUTION
     return jsonify(res)
 
@@ -216,6 +224,34 @@ def search_title():
     if len(query) == 0:
         return jsonify(res)
     # BEGIN SOLUTION
+    title_index = globals().get("title_index")
+    title_postings_dir = globals().get("title_postings_dir")
+    tokenize_fn = globals().get("tokenize") or globals().get("TOKENIZE_FN")
+    id_title = globals().get("id_title") or globals().get("ID_TITLE")
+    bucket_name = globals().get("BODY_INDEX_BUCKET") or globals().get("BUCKET_NAME")
+
+    missing = [
+        name for name, value in [
+            ("title_index", title_index),
+            ("tokenize", tokenize_fn),
+            ("id_title", id_title),
+        ] if value is None
+    ]
+    if missing:
+        raise RuntimeError(f"search_body missing setup: {', '.join(missing)}")
+
+    tokens = tokenize_fn(query)
+    if not tokens:
+        return jsonify(res)
+
+    doc_term_counter = {}
+    for term in tokens:
+        posting_list = body_index.read_a_posting_list(title_postings_dir, term, bucket_name)
+        for doc_id, tf in posting_list:
+            doc_term_counter[doc_id] = doc_term_counter.get(doc_id,0) + 1
+    tuples_arr = list(doc_term_counter.items())
+    tuples_arr = sorted(tuples_arr, key=lambda x: x[1], reverse=True)
+    res = [(doc_id,id_title[doc_id]) for doc_id,count in tuples_arr]
 
     # END SOLUTION
     return jsonify(res)

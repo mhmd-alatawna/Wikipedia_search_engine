@@ -1,9 +1,9 @@
 INSTANCE_NAME="instance-1"
 REGION=us-central1
 ZONE=us-central1-c
-PROJECT_NAME="YOUR_PROJECT_NAME_HERE"
+PROJECT_NAME="ir-final-project-480201"
 IP_NAME="$PROJECT_NAME-ip"
-GOOGLE_ACCOUNT_NAME="YOUR_ACCOUNT_NAME_HERE" # without the @post.bgu.ac.il or @gmail.com part
+GOOGLE_ACCOUNT_NAME="amohamma" # without the @post.bgu.ac.il or @gmail.com part
 
 # 0. Install Cloud SDK on your local machine or using Could Shell
 # check that you have a proper active account listed
@@ -15,16 +15,14 @@ gcloud config list
 # gcloud config set compute/zone $ZONE
 
 # 1. Set up public IP
-gcloud compute addresses create $IP_NAME --project=$PROJECT_NAME --region=$REGION
+gcloud compute addresses create "ir-final-project-480201-ip" --project="ir-final-project-480201" --region="us-central1"
 gcloud compute addresses list
 # note the IP address printed above, that's your extrenal IP address.
-INSTANCE_IP=$(gcloud compute addresses describe $IP_NAME --region=$REGION --format="get(address)")
+INSTANCE_IP=$(gcloud compute addresses describe "ir-final-project-480201-ip" --region="us-central1" --format="get(address)")
+#136.113.151.26
 
 # 2. Create Firewall rule to allow traffic to port 8080 on the instance
-gcloud compute firewall-rules create default-allow-http-8080 \
-  --allow tcp:8080 \
-  --source-ranges 0.0.0.0/0 \
-  --target-tags http-server
+gcloud compute firewall-rules create default-allow-http-8080 --allow tcp:8080 --source-ranges 0.0.0.0/0 --target-tags http-server
 
 # 3. Create the instance. Change to a larger instance (larger than e2-micro) as needed.
 gcloud compute instances create $INSTANCE_NAME \
@@ -44,9 +42,8 @@ gcloud compute instances tail-serial-port-output $INSTANCE_NAME --zone $ZONE
 gcloud compute instances list --filter="name=$INSTANCE_NAME" --format="table(name,status,zone,EXTERNAL_IP)"
 
 # 4. Secure copy your app to the VM (assume search_frontend.py is available in the current directory)
-gcloud compute scp ./search_frontend.py \
-  ${GOOGLE_ACCOUNT_NAME}@${INSTANCE_NAME}:/home/${GOOGLE_ACCOUNT_NAME} \
-  --zone ${ZONE}
+gcloud compute scp ./search_frontend.py ${GOOGLE_ACCOUNT_NAME}@${INSTANCE_NAME}:/home/${GOOGLE_ACCOUNT_NAME} --zone ${ZONE}
+#gcloud compute scp ./search_frontend.py amohamma@instance-1:/home/amohamma --zone "us-central1-c"
 
 # 5. SSH to your VM and start the app
 gcloud compute ssh $GOOGLE_ACCOUNT_NAME@$INSTANCE_NAME --zone $ZONE

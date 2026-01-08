@@ -88,7 +88,7 @@ TUPLE_SIZE = 6       # We're going to pack the doc_id and tf values in this
 TF_MASK = 2 ** 16 - 1 # Masking the 16 low bits of an integer
 
 
-class InvertedIndex:  
+class InvertedIndex:
     def __init__(self, docs={}):
         """ Initializes the inverted index and add documents to it (if provided).
         Parameters:
@@ -187,7 +187,7 @@ class InvertedIndex:
                 locs = writer.write(b)
                 # save file locations to index
                 posting_locs[w].extend(locs)
-            path = str(Path(base_dir) / f'{bucket_id}_posting_locs.pickle')
+            path = f'{Path(base_dir)}/{bucket_id}_posting_locs.pickle'
             bucket = None if bucket_name is None else get_bucket(bucket_name)
             with _open(path, 'wb', bucket) as f:
                 pickle.dump(posting_locs, f)
