@@ -55,8 +55,15 @@ doc_norm = {}
 id_title = read_file("body_related_globals", "id_title_dict", "mohammad_bucket1")
 BUCKET_NAME = "mohammad_bucket1"
 
-title_index = InvertedIndex.read_index("title_related_globals", "title_index", "mohammad_bucket1")
+title_index = InvertedIndex.read_index('title_postings', 'title_index', "mohammad_bucket1")
 title_postings_dir = "title_postings"
+
+anchor_text_index = InvertedIndex.read_index('anchor_text_postings', 'anchor_text_index', "mohammad_bucket1")
+anchor_text_postings_dir = "anchor_text_postings"
+
+
+pagerank_dict = read_file("pr", "pagerank_dict", "mohammad_bucket1")
+pageview_dict = read_file("pageview_dir", "pageview_dict", "mohammad_bucket1")
 
 
 class MyFlaskApp(Flask):
@@ -246,7 +253,7 @@ def search_title():
 
     doc_term_counter = {}
     for term in tokens:
-        posting_list = body_index.read_a_posting_list(title_postings_dir, term, bucket_name)
+        posting_list = title_index.read_a_posting_list(title_postings_dir, term, bucket_name)
         for doc_id, tf in posting_list:
             doc_term_counter[doc_id] = doc_term_counter.get(doc_id,0) + 1
     tuples_arr = list(doc_term_counter.items())
@@ -283,6 +290,34 @@ def search_anchor():
     if len(query) == 0:
         return jsonify(res)
     # BEGIN SOLUTION
+    anchor_text_index = globals().get("anchor_text_index")
+    anchor_text_postings_dir = globals().get("anchor_text_postings_dir")
+    tokenize_fn = globals().get("tokenize") or globals().get("TOKENIZE_FN")
+    id_title = globals().get("id_title") or globals().get("ID_TITLE")
+    bucket_name = globals().get("BODY_INDEX_BUCKET") or globals().get("BUCKET_NAME")
+
+    missing = [
+        name for name, value in [
+            ("anchor_text_index", anchor_text_index),
+            ("tokenize", tokenize_fn),
+            ("id_title", id_title),
+        ] if value is None
+    ]
+    if missing:
+        raise RuntimeError(f"search_body missing setup: {', '.join(missing)}")
+
+    tokens = tokenize_fn(query)
+    if not tokens:
+        return jsonify(res)
+
+    doc_term_counter = {}
+    for term in tokens:
+        posting_list = anchor_text_index.read_a_posting_list(anchor_text_postings_dir, term, bucket_name)
+        for doc_id, tf in posting_list:
+            doc_term_counter[doc_id] = doc_term_counter.get(doc_id,0) + 1
+    tuples_arr = list(doc_term_counter.items())
+    tuples_arr = sorted(tuples_arr, key=lambda x: x[1], reverse=True)
+    res = [(doc_id,id_title[doc_id]) for doc_id,count in tuples_arr]
 
     # END SOLUTION
     return jsonify(res)
@@ -290,8 +325,7 @@ def search_anchor():
 
 @app.route("/get_pagerank", methods=['POST'])
 def get_pagerank():
-    ''' Returns PageRank values for a list of provided wiki article IDs. 
-
+    ''' Returns PageRank values for a list of provided wiki article IDs.
         Test this by issuing a POST request to a URL like:
           http://YOUR_SERVER_DOMAIN/get_pagerank
         with a json payload of the list of article ids. In python do:
@@ -309,6 +343,19 @@ def get_pagerank():
     if len(wiki_ids) == 0:
         return jsonify(res)
     # BEGIN SOLUTION
+
+    pagerank_dict = globals().get("pagerank_dict")
+
+    missing = [
+        name for name, value in [
+            ("pagerank_dict", pagerank_dict),
+        ] if value is None
+    ]
+    if missing:
+        raise RuntimeError(f"search_body missing setup: {', '.join(missing)}")
+
+    for id in wiki_ids:
+        res.append(pagerank_dict[id])
 
     # END SOLUTION
     return jsonify(res)
@@ -337,6 +384,19 @@ def get_pageview():
     if len(wiki_ids) == 0:
         return jsonify(res)
     # BEGIN SOLUTION
+
+    pageview_dict = globals().get("pageview_dict")
+
+    missing = [
+        name for name, value in [
+            ("pageview_dict", pageview_dict),
+        ] if value is None
+    ]
+    if missing:
+        raise RuntimeError(f"search_body missing setup: {', '.join(missing)}")
+
+    for id in wiki_ids:
+        res.append(pageview_dict[id])
 
     # END SOLUTION
     return jsonify(res)

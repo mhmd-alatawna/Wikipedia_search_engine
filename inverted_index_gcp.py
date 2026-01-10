@@ -48,7 +48,7 @@ class MultiFileWriter:
                 pos, remaining = 0, BLOCK_SIZE
             self._f.write(b[:remaining])
             name = self._f.name if hasattr(self._f, 'name') else self._f._blob.name
-            locs.append((name, pos))
+            locs.append((name.split("/")[-1], pos))
             b = b[remaining:]
         return locs
 

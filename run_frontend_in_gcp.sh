@@ -62,6 +62,7 @@ nohup ~/venv/bin/python ~/search_frontend.py > ~/frontend.log 2>&1 &
 
 # 8. Start querying
 curl "http://127.0.0.1:8080/search?query=hello"
+curl -X POST "http://127.0.0.1:8080/get_pagerank" -H "Content-Type: application/json" -d '[10568]'
 
 ################################################################################
 # Clean up commands to undo the above set up and avoid unnecessary charges
