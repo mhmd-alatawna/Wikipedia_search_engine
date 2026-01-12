@@ -27,6 +27,6 @@ indexes/
 index/
 output/
 
-# GCP / credentials
-*.json
-*.key
+#local testing classes and files
+main.py
+try.ipynb
